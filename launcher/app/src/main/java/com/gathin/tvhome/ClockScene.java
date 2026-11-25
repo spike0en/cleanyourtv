@@ -15,6 +15,7 @@ import android.os.Looper;
 import android.util.DisplayMetrics;
 import android.view.View;
 import android.widget.ImageView;
+import android.widget.TextView;
 
 import java.io.File;
 import java.time.LocalDateTime;
@@ -122,6 +123,11 @@ final class ClockScene {
             cfg = Config.load(ctx);
         } catch (RuntimeException e) {
             return;
+        }
+        TextView dreamClock = content.findViewById(R.id.dreamClock);
+        if (dreamClock != null && "nothing".equalsIgnoreCase(cfg.clockFont)) {
+            dreamClock.setTypeface(ctx.getResources().getFont(R.font.csaurav));
+            dreamClock.setLetterSpacing(0.02f);
         }
         // clock_glow false: plain black behind the clock (OLED); the clock itself still moves every minute.
         glowOff = !cfg.clockGlow;

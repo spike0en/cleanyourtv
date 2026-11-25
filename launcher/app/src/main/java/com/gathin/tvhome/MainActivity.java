@@ -546,6 +546,11 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         greeting = findViewById(R.id.greeting);
         clockBlock = findViewById(R.id.leftBlock);
         clockRefresh = new ClockRefresh(clockBlock);
+        if ("nothing".equalsIgnoreCase(cfg.clockFont)) {
+            TextView clockView = findViewById(R.id.clock);
+            clockView.setTypeface(getResources().getFont(R.font.csaurav));
+            clockView.setLetterSpacing(0.04f);
+        }
         greetingColor = greeting.getCurrentTextColor();
         if (!cfg.showGreeting) greeting.setVisibility(View.GONE);
         // Keep the other header layouts as designed: their extra lines change the block's centre.
