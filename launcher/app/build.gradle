@@ -25,6 +25,9 @@ android {
             proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
             // Sideloaded over ADB, never published: sign with the debug key so it installs over a debug build.
             signingConfig signingConfigs.debug
+            vcsInfo {
+                include = false
+            }
         }
     }
 
@@ -32,8 +35,17 @@ android {
         resources {
             // Kotlin metadata pulled in by AndroidX's dependencies. This launcher is plain Java and never reads it;
             // leaving it out saves about 14 KB of every install.
-            excludes += ['kotlin/**', 'META-INF/*.version', 'META-INF/*.kotlin_module', 'DebugProbesKt.bin']
+            excludes += ['kotlin/**', 'META-INF/*.version', 'META-INF/*.kotlin_module', 'DebugProbesKt.bin', 'META-INF/com/android/build/gradle/**', 'META-INF/version-control-info.textproto']
         }
+    }
+
+    buildFeatures {
+        buildConfig = false
+    }
+
+    dependenciesInfo {
+        includeInApk = false
+        includeInBundle = false
     }
 
     compileOptions {
@@ -48,3 +60,13 @@ dependencies {
     // Test only (never in the APK): plain JVM tests for the module card validators, src/test.
     testImplementation 'junit:junit:4.13.2'
 }
+
+// Release installs on TV compile directly with `cmd package compile -m speed`; skip AndroidX ART profile bundling (~580 B)
+// and Play Store AGP app-metadata (~150 B).
+tasks.configureEach { task ->
+    if (task.name.endsWith('ArtProfile') || task.name.contains('ArtProfileWildcards')
+            || task.name.endsWith('AppMetadata')) {
+        task.enabled = false
+    }
+}
+
