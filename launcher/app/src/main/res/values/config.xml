@@ -284,6 +284,16 @@
     <bool name="date_below_clock">false</bool>
     <!-- Clock typeface selector: "" uses the default UI font; "nothing" uses CSaurav dot-matrix font. -->
     <string name="clock_font" translatable="false"></string>
+    <!-- Date on its own line above the clock. Theme key: date_above_clock. -->
+    <bool name="date_above_clock">false</bool>
+    <!-- Lower clock position closer to the dock. Theme key: clock_bottom. -->
+    <bool name="clock_bottom">false</bool>
+    <!-- Custom clock size in sp (0 leaves the layout default). Theme key: clock_size. -->
+    <integer name="clock_size">0</integer>
+    <!-- Dark text clock and white circular buttons with dark icons. Theme key: header_dark. -->
+    <bool name="header_dark">false</bool>
+    <!-- Bold text for the date and greeting lines. Theme key: header_bold. -->
+    <bool name="header_bold">false</bool>
     <!-- The language the launcher shows itself in, as a language tag ("vi", "pt-BR", "ar-EG-u-nu-latn"
          for Arabic with Western digits), instead of the TV's. For firmware
          that has no menu entry for the owner's language although the launcher is translated into it (a China-market

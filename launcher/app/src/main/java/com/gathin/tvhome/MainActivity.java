@@ -25,6 +25,7 @@ import android.graphics.Paint;
 import android.graphics.RadialGradient;
 import android.graphics.Rect;
 import android.graphics.Shader;
+import android.graphics.Typeface;
 import android.graphics.drawable.BitmapDrawable;
 import android.graphics.drawable.ColorDrawable;
 import android.graphics.drawable.Drawable;
@@ -113,6 +114,10 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
     private boolean rtlAppGrid;
     private static final long MINUTE_MS = 60_000L;
     private static final long STATS_MS = 10_000L;
+    /** Vertical offset (dp) lowering the clock block near the dock when clock_bottom is enabled. */
+    private static final int CLOCK_BOTTOM_DP = 140;
+    /** Scroll distance (dp) over which the lowered clock fades out so scrolling tiles never overlap it. */
+    private static final int CLOCK_FADE_SCROLL_DP = 80;
     /**
      * 2025-01-01. TVs without a clock battery boot at the epoch (08:00 in China) and keep it until network
      * time arrives; the clock, date and greeting stay hidden before then.
@@ -546,37 +551,58 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         greeting = findViewById(R.id.greeting);
         clockBlock = findViewById(R.id.leftBlock);
         clockRefresh = new ClockRefresh(clockBlock);
+        TextView clockView = findViewById(R.id.clock);
         if ("nothing".equalsIgnoreCase(cfg.clockFont)) {
-            TextView clockView = findViewById(R.id.clock);
             clockView.setTypeface(getResources().getFont(R.font.csaurav));
             clockView.setLetterSpacing(0.04f);
+        }
+        if (cfg.clockBottom && cfg.rowsBelowDock == 0) {
+            clockBlock.setTranslationY(Math.round(CLOCK_BOTTOM_DP * density));
+        }
+        TextView ampm = findViewById(R.id.ampm);
+        if (cfg.clockSize > 0) {
+            clockView.setTextSize(TypedValue.COMPLEX_UNIT_SP, cfg.clockSize);
+            if (cfg.clockSize >= 96 && ampm != null) ampm.setTextSize(TypedValue.COMPLEX_UNIT_SP, 18);
         }
         greetingColor = greeting.getCurrentTextColor();
         if (!cfg.showGreeting) greeting.setVisibility(View.GONE);
         // Keep the other header layouts as designed: their extra lines change the block's centre.
-        if (!cfg.showGreeting && !cfg.dateBelowClock && !cfg.shamsiDate && !cfg.lunarDate
+        if (!cfg.showGreeting && !cfg.dateBelowClock && !cfg.dateAboveClock && !cfg.clockBottom && !cfg.shamsiDate && !cfg.lunarDate
                 && !cfg.topMenu && !getResources().getBoolean(R.bool.rtl_menu_bar)) {
             centerCompactHeader();
         }
+        TextView dateView = findViewById(R.id.date);
+        if (cfg.headerBold) {
+            dateView.setTypeface(Typeface.create(dateView.getTypeface(), Typeface.BOLD));
+            greeting.setTypeface(Typeface.create(greeting.getTypeface(), Typeface.BOLD));
+            if (ampm != null) ampm.setTypeface(Typeface.create(ampm.getTypeface(), Typeface.BOLD));
+        }
         if (cfg.headerWhite) {
             // The clock's own white for the date and the line before it, instead of their dimmed whites.
-            ((TextView) findViewById(R.id.date)).setTextColor(Color.WHITE);
+            dateView.setTextColor(Color.WHITE);
             findViewById(R.id.clockDivider).setBackgroundColor(Color.WHITE);
+        } else if (cfg.headerDark) {
+            int ink = 0xFF1E1E1E;
+            clockView.setTextColor(ink);
+            dateView.setTextColor(ink);
+            findViewById(R.id.clockDivider).setBackgroundColor(0x331E1E1E);
+            if (ampm != null) ampm.setTextColor(ink);
+            greetingColor = 0xE61E1E1E;
+            greeting.setTextColor(greetingColor);
         }
         if (getResources().getBoolean(R.bool.rtl_menu_bar)) {
             // Center Hebrew greetings over the numeric time, independent of a visible AM/PM label. The clock's row
             // is watched too: date_below_clock can move the whole row right under a wider date.
-            View clock = findViewById(R.id.clock);
-            View clockRow = (View) clock.getParent();
+            View clockRow = (View) clockView.getParent();
             View.OnLayoutChangeListener centerGreeting = (v, l, t, right, bottom, ol, ot, or, ob) -> {
                 ViewGroup.LayoutParams params = greeting.getLayoutParams();
-                if (params.width != clock.getWidth()) {
-                    params.width = clock.getWidth();
+                if (params.width != clockView.getWidth()) {
+                    params.width = clockView.getWidth();
                     greeting.setLayoutParams(params);
                 }
-                greeting.setTranslationX(clockRow.getLeft() + clock.getLeft());
+                greeting.setTranslationX(clockRow.getLeft() + clockView.getLeft());
             };
-            clock.addOnLayoutChangeListener(centerGreeting);
+            clockView.addOnLayoutChangeListener(centerGreeting);
             clockRow.addOnLayoutChangeListener(centerGreeting);
         }
         btnWifi = findViewById(R.id.btnWifi);
@@ -601,10 +627,16 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         lunarOffset = Lunar.offsetFor(cfg.lunarUtcOffset, Locale.getDefault());
         if (lunar) lunarDate.setVisibility(View.VISIBLE);
         greetingName = cfg.greetingName;
-        if (cfg.dateBelowClock) moveDateBelowClock();
-        if (cfg.dateBelowClock && cfg.iconOnlyButtons && !cfg.topMenu
-                && !getResources().getBoolean(R.bool.rtl_menu_bar)) {
-            alignDateBelowIconsWithClock();
+        if (cfg.dateAboveClock) {
+            moveDateAboveClock();
+            if (cfg.iconOnlyButtons && !cfg.topMenu && !getResources().getBoolean(R.bool.rtl_menu_bar)) {
+                alignButtonsWithDate();
+            }
+        } else if (cfg.dateBelowClock) {
+            moveDateBelowClock();
+            if (cfg.iconOnlyButtons && !cfg.topMenu && !getResources().getBoolean(R.bool.rtl_menu_bar)) {
+                alignDateBelowIconsWithClock();
+            }
         }
         if (shamsi) {
             shamsiDate.setVisibility(View.VISIBLE);
@@ -756,15 +788,23 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
             grid.post(this::refitGlass);
         });
 
-        // The wallpaper caption sits on the screen, not in the grid: fade it while the grid is scrolled away from
-        // the dock, so its text never lies over the tiles.
+        // The wallpaper caption and clock_bottom header sit above the grid: fade them away from rest
+        // so scrolled tiles never pass behind them.
         final int captionScrollSlop = Math.round(12 * density);
+        final boolean fadeClockOnScroll = cfg.clockBottom && cfg.rowsBelowDock == 0;
+        final float baseClockY = Math.round(CLOCK_BOTTOM_DP * density);
+        final float fadeDistancePx = Math.max(1f, Math.round(CLOCK_FADE_SCROLL_DP * density));
         grid.addOnScrollListener(new RecyclerView.OnScrollListener() {
             @Override
             public void onScrolled(@NonNull RecyclerView rv, int dx, int dy) {
-                if (wallpaperPlayer == null) return;
-                wallpaperPlayer.scrolledAway(rv.canScrollVertically(-1)
-                        && rv.computeVerticalScrollOffset() > captionScrollSlop);
+                int shift = rv.canScrollVertically(-1) ? rv.computeVerticalScrollOffset() : 0;
+                if (wallpaperPlayer != null) wallpaperPlayer.scrolledAway(shift > captionScrollSlop);
+                if (fadeClockOnScroll) {
+                    clockBlock.setTranslationY(baseClockY - shift);
+                    // 1.25f factor reaches 0 alpha before row 2 crosses behind the lowered clock.
+                    float progress = Math.min(1f, shift / fadeDistancePx);
+                    clockBlock.setAlpha(Math.max(0f, 1f - progress * 1.25f));
+                }
             }
         });
 
@@ -872,7 +912,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         topMenu = cfg.topMenu;
         wifiIconOnly = iconOnlyButtons && cfg.wifiLabelWidth <= 0;
         if (cfg.wifiStatusColor) {
-            wifiPlainTint = btnWifi.getCompoundDrawableTintList();
+            wifiPlainTint = cfg.headerDark ? getColorStateList(R.color.pill_dark_text) : btnWifi.getCompoundDrawableTintList();
             wifiOnlineTint = getColorStateList(R.color.pill_icon_online);
             if (cfg.wifiStatusWarnings) {
                 wifiNoInternetTint = getColorStateList(R.color.pill_icon_no_internet);
@@ -913,6 +953,19 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
             showSettingsMenu();
             return true;
         });
+        if (cfg.headerDark) {
+            LinearLayout topButtons = findViewById(R.id.topButtons);
+            ColorStateList darkInk = getColorStateList(R.color.pill_dark_text);
+            for (int i = 0; i < topButtons.getChildCount(); i++) {
+                View child = topButtons.getChildAt(i);
+                if (child instanceof TextView) {
+                    TextView tv = (TextView) child;
+                    tv.setBackgroundResource(R.drawable.pill_dark_bg);
+                    tv.setTextColor(darkInk);
+                    tv.setCompoundDrawableTintList(darkInk);
+                }
+            }
+        }
 
         // Keep focus on the top bar at its ends and at the top: Android's focus finder would otherwise
         // jump to a tile far below when there is nothing in that direction.
@@ -938,13 +991,16 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         btnReorder.setOnKeyListener(pillKeys);
         btnLibraryTop.setOnKeyListener(pillKeys);
         for (View button : topAppButtons) button.setOnKeyListener(pillKeys);
-        if (advancedEffects) {
+        if (animations) {
             List<View> pills = new ArrayList<>(Arrays.asList(btnInputs, btnWifi, btnVpn, btnReorder, btnLibraryTop, btnSettings));
             pills.addAll(topAppButtons);
+            float lift = 4f * density;
             for (View button : pills) {
-                button.setOnFocusChangeListener((view, focused) -> view.animate()
-                        .scaleX(focused ? 1.04f : 1f).scaleY(focused ? 1.04f : 1f)
-                        .setDuration(reducedMotion ? Motion.REDUCED_MS : 160).start());
+                button.setOnFocusChangeListener((view, focused) -> {
+                    view.animate().scaleX(focused ? 1.12f : 1f).scaleY(focused ? 1.12f : 1f)
+                            .translationZ(focused ? lift : 0f)
+                            .setDuration(reducedMotion ? Motion.REDUCED_MS : 150).start();
+                });
             }
         }
         if (festive) applyFestiveSkin((TextView) btnInputs, (TextView) btnSettings);
@@ -2512,34 +2568,62 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         hideHero();
     }
 
+    /** date_above_clock: move the date column above the clock row and hide the divider line. */
+    private void moveDateAboveClock() {
+        View clockRow = (View) findViewById(R.id.clock).getParent();
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        lp.bottomMargin = Math.round(4 * density);
+        placeStackedDate(clockRow, lp, 0);
+        TextView date = findViewById(R.id.date);
+        date.setAllCaps(false);
+        date.setTextSize(TypedValue.COMPLEX_UNIT_SP, 18);
+        greeting.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13);
+        greeting.setLetterSpacing(0.12f);
+    }
+
+    private void alignButtonsWithDate() {
+        LinearLayout buttons = findViewById(R.id.topButtons);
+        RelativeLayout.LayoutParams lp = (RelativeLayout.LayoutParams) buttons.getLayoutParams();
+        lp.addRule(RelativeLayout.ALIGN_TOP, R.id.leftBlock);
+        lp.removeRule(RelativeLayout.ALIGN_BOTTOM);
+        lp.topMargin = 0;
+        lp.bottomMargin = 0;
+        buttons.setLayoutParams(lp);
+    }
+
     /**
      * date_below_clock: the date column moves to its own line under the clock, in the vertical LinearLayout that holds
      * the clock's row, and the line between them goes. In Hebrew (rtl_menu_bar) the date and the clock's row sit right.
      */
     private void moveDateBelowClock() {
-        View column = (View) findViewById(R.id.date).getParent();
         View clockRow = (View) findViewById(R.id.clock).getParent();
-        LinearLayout clockColumn = (LinearLayout) clockRow.getParent();
-        ((ViewGroup) column.getParent()).removeView(column);
-        findViewById(R.id.clockDivider).setVisibility(View.GONE);
         // Its own width, not the column's: in Hebrew the column is only as wide as the clock.
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         lp.topMargin = Math.round(4 * density);
+        placeStackedDate(clockRow, lp, 1);
+    }
+
+    private void placeStackedDate(View clockRow, LinearLayout.LayoutParams lp, int offset) {
+        View column = (View) findViewById(R.id.date).getParent();
+        LinearLayout clockColumn = (LinearLayout) clockRow.getParent();
+        ((ViewGroup) column.getParent()).removeView(column);
+        findViewById(R.id.clockDivider).setVisibility(View.GONE);
+        // Align RTL stacked lines flush right with the clock; LTR matches greeting's 4dp start margin.
         if (getResources().getBoolean(R.bool.rtl_menu_bar)) {
-            // Date and clock flush right; the greeting stays left and follows the clock by translation.
             lp.gravity = Gravity.RIGHT;
             ((LinearLayout.LayoutParams) clockRow.getLayoutParams()).gravity = Gravity.RIGHT;
+        } else {
+            lp.setMarginStart(Math.round(4 * density));
         }
-        clockColumn.addView(column, clockColumn.indexOfChild(clockRow) + 1, lp);
-        // The column now wraps its texts, so they must wrap too: a match_parent TextView does not ask for a new
-        // layout when its text gets longer, and the column kept the width of the day before ("TUESDAY 27 OCTOB…").
+        clockColumn.addView(column, clockColumn.indexOfChild(clockRow) + offset, lp);
+        // Wrap child lines so stale column width from longer day names never clips updated text.
         ViewGroup texts = (ViewGroup) column;
         for (int i = 0; i < texts.getChildCount(); i++) {
             View text = texts.getChildAt(i);
             LinearLayout.LayoutParams textLp = (LinearLayout.LayoutParams) text.getLayoutParams();
             textLp.width = ViewGroup.LayoutParams.WRAP_CONTENT;
-            // Keep each line where its own gravity put it (right in Hebrew) now that it no longer fills the column.
             textLp.gravity = ((TextView) text).getGravity() & Gravity.HORIZONTAL_GRAVITY_MASK;
             text.setLayoutParams(textLp);
         }

@@ -71,6 +71,12 @@ rule sit on its wanted list until a screenshot arrives.
 | `clock_format` | <img src="switches/clock_format.jpg" width="320" alt="clock_format on a TV"> |
 | `glow_snap` | <img src="switches/glow_snap.jpg" width="320" alt="glow_snap on a TV: the glow in Netflix red behind the dock"> |
 | `settings_key_clear_task` | <img src="switches/settings_key_clear_task.jpg" width="320" alt="settings_key_clear_task on a TV: the TV Settings screen the gear opens"> |
+| `clock_font` | <img src="switches/header_dark.jpg" width="320" alt="clock_font nothing dot-matrix clock typeface on a TV"> |
+| `date_above_clock` | <img src="switches/header_dark.jpg" width="320" alt="date_above_clock stacked above the clock on a TV"> |
+| `clock_bottom` | <img src="switches/header_dark.jpg" width="320" alt="clock_bottom positioned near the dock on a TV"> |
+| `clock_size` | <img src="switches/header_dark.jpg" width="320" alt="clock_size enlarged clock text on a TV"> |
+| `header_dark` | <img src="switches/header_dark.jpg" width="320" alt="header_dark dark header text and white top circular buttons on a TV"> |
+| `header_bold` | <img src="switches/header_dark.jpg" width="320" alt="header_bold bold greeting and date text on a TV"> |
 
 `icon_tiles` is a `config.xml` key rather than a theme key, as its type cell in the Keys table says: the
 launcher reads its package list from the built-in array (`AppAdapter.java` reads

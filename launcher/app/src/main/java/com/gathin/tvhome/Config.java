@@ -45,6 +45,21 @@ final class Config {
     static final String DOCK_OPACITY_KEY = "dock_opacity";
     static final String CLOCK_FORMAT_KEY = "clock_format";
     static final String CLOCK_FONT_KEY = "clock_font";
+    static final String CLOCK_BOTTOM_KEY = "clock_bottom";
+    static final String CLOCK_SIZE_KEY = "clock_size";
+    static final String HEADER_DARK_KEY = "header_dark";
+    static final String HEADER_BOLD_KEY = "header_bold";
+    static final String SHOW_GREETING_KEY = "show_greeting";
+    static final String[] THEME_OVERRIDE_KEYS = {
+            "columns", "animations", "advanced_effects", ROWS_BELOW_DOCK_KEY, WALLPAPER_CHOICE_KEY,
+            DOCK_OPACITY_KEY, CLOCK_FORMAT_KEY, CLOCK_FONT_KEY, CLOCK_BOTTOM_KEY,
+            CLOCK_SIZE_KEY, HEADER_DARK_KEY, HEADER_BOLD_KEY, SHOW_GREETING_KEY
+    };
+
+    static SharedPreferences.Editor clearThemeOverrides(SharedPreferences.Editor editor) {
+        for (String key : THEME_OVERRIDE_KEYS) editor.remove(key);
+        return editor;
+    }
     /**
      * Counts the changes made in Launcher settings. Home remembers the count it was built with and rebuilds on
      * resume when it differs, however the settings were left (see MainActivity#onResume).
@@ -98,6 +113,16 @@ final class Config {
     final boolean dateBelowClock;
     /** Custom clock typeface name (config.xml/config.json clock_font: "" = default, "nothing" = csaurav). */
     final String clockFont;
+    /** Stacked date line above the clock row with the horizontal divider hidden (config.xml date_above_clock). */
+    final boolean dateAboveClock;
+    /** Lower header placement near the dock when rows_below_dock is zero (config.xml clock_bottom). */
+    final boolean clockBottom;
+    /** Clock text size in sp; 0 keeps the layout default (config.xml clock_size). */
+    final int clockSize;
+    /** Dark charcoal clock text paired with white top-bar buttons (config.xml header_dark). */
+    final boolean headerDark;
+    /** Bold weight for date and greeting text lines (config.xml header_bold). */
+    final boolean headerBold;
     /** The VPN state as its own pill after the network pill, instead of a badge inside it (config.xml, vpn_pill). */
     final boolean vpnPill;
     /** Language tag the launcher shows itself in instead of the TV's, or "" for the TV's (config.xml, locale). */
@@ -300,7 +325,7 @@ final class Config {
                    List<RaceWeekend.Race> raceCalendar, boolean cinematicHome, boolean ambientGlow, boolean appGlow, boolean fadeRows, int homeIdleClockMinutes,
                    boolean keyFilter, boolean dockGlass, String glowStyle, boolean wallpaperCaptions,
                    boolean handleViewInputs, boolean tileMenu, boolean dockEvenPadding, boolean dockBand, boolean cinematicDots, boolean cinematicWhiteFocus, boolean wifiStatusColor, int cinematicScrim, int cinematicArt,
-                   Map<String, Set<String>> wallpaperMoods, boolean gamepadPassthrough, boolean consumeVolumeKeys, boolean volumePausesFilter, boolean homeIgnoreChannelKeys, boolean powerOnHome, boolean homeLongPressHome, boolean wifiStatusWarnings, List<String> topBarApps, boolean showGreeting, boolean headerWhite, String clockFont, boolean clockWallpaper, int clockWallpaperDim, boolean clockGlow, String glassStyle, boolean singleRow, boolean dockBandAll, boolean lunarDate, int lunarUtcOffset, boolean dateBelowClock, boolean vpnPill, String locale, boolean powerOnHomeAlways, boolean inputsConnectedOnly, boolean inputsCecStateOnly,
+                   Map<String, Set<String>> wallpaperMoods, boolean gamepadPassthrough, boolean consumeVolumeKeys, boolean volumePausesFilter, boolean homeIgnoreChannelKeys, boolean powerOnHome, boolean homeLongPressHome, boolean wifiStatusWarnings, List<String> topBarApps, boolean showGreeting, boolean headerWhite, String clockFont, boolean dateAboveClock, boolean clockBottom, int clockSize, boolean headerDark, boolean headerBold, boolean clockWallpaper, int clockWallpaperDim, boolean clockGlow, String glassStyle, boolean singleRow, boolean dockBandAll, boolean lunarDate, int lunarUtcOffset, boolean dateBelowClock, boolean vpnPill, String locale, boolean powerOnHomeAlways, boolean inputsConnectedOnly, boolean inputsCecStateOnly,
                    int openOnStartNetworkWait, boolean openOnStartOnWake, boolean iconOnlyVpn, String clockFormat, boolean backOpensClock, boolean glowSnap,
                    boolean settingsKeyClearTask) {
         this.handleViewInputs = handleViewInputs;
@@ -415,6 +440,11 @@ final class Config {
         this.showGreeting = showGreeting;
         this.headerWhite = headerWhite;
         this.clockFont = clockFont;
+        this.dateAboveClock = dateAboveClock;
+        this.clockBottom = clockBottom;
+        this.clockSize = clockSize;
+        this.headerDark = headerDark;
+        this.headerBold = headerBold;
         this.clockWallpaper = clockWallpaper;
         this.clockWallpaperDim = clockWallpaperDim;
         this.clockGlow = clockGlow;
@@ -549,6 +579,11 @@ final class Config {
         boolean showGreeting = res.getBoolean(R.bool.show_greeting);
         boolean headerWhite = res.getBoolean(R.bool.header_white);
         String clockFont = res.getString(R.string.clock_font).trim();
+        boolean dateAboveClock = res.getBoolean(R.bool.date_above_clock);
+        boolean clockBottom = res.getBoolean(R.bool.clock_bottom);
+        int clockSize = res.getInteger(R.integer.clock_size);
+        boolean headerDark = res.getBoolean(R.bool.header_dark);
+        boolean headerBold = res.getBoolean(R.bool.header_bold);
         boolean clockWallpaper = res.getBoolean(R.bool.clock_wallpaper);
         int clockWallpaperDim = res.getInteger(R.integer.clock_wallpaper_dim);
         boolean clockGlow = res.getBoolean(R.bool.clock_glow);
@@ -672,6 +707,11 @@ final class Config {
             singleRow = bool(json, "single_row", singleRow);
             dockBandAll = bool(json, "dock_band_all", dockBandAll);
             clockFont = string(json, CLOCK_FONT_KEY, clockFont).trim();
+            dateAboveClock = bool(json, "date_above_clock", dateAboveClock);
+            clockBottom = bool(json, CLOCK_BOTTOM_KEY, clockBottom);
+            clockSize = integer(json, "clock_size", clockSize, 0, 160);
+            headerDark = bool(json, HEADER_DARK_KEY, headerDark);
+            headerBold = bool(json, HEADER_BOLD_KEY, headerBold);
             glowStyle = string(json, "glow_style", glowStyle);
             glassStyle = string(json, "glass_style", glassStyle);
         }
@@ -699,6 +739,11 @@ final class Config {
         dockOpacity = chosenDockOpacity(choices.getInt(DOCK_OPACITY_KEY, -1), dockOpacity);
         clockFormat = choices.getString(CLOCK_FORMAT_KEY, clockFormat);
         clockFont = choices.getString(CLOCK_FONT_KEY, clockFont);
+        if (choices.contains(CLOCK_BOTTOM_KEY)) clockBottom = choices.getBoolean(CLOCK_BOTTOM_KEY, clockBottom);
+        if (choices.contains(CLOCK_SIZE_KEY)) clockSize = choices.getInt(CLOCK_SIZE_KEY, clockSize);
+        if (choices.contains(HEADER_DARK_KEY)) headerDark = choices.getBoolean(HEADER_DARK_KEY, headerDark);
+        if (choices.contains(HEADER_BOLD_KEY)) headerBold = choices.getBoolean(HEADER_BOLD_KEY, headerBold);
+        if (choices.contains(SHOW_GREETING_KEY)) showGreeting = choices.getBoolean(SHOW_GREETING_KEY, showGreeting);
         String wallpaperOrder = json == null ? WallpaperRotation.ORDER_SHUFFLE
                 : string(json, "wallpaper_order", WallpaperRotation.ORDER_SHUFFLE);
         // An unknown order must not silently change how an existing collection rotates.
@@ -735,7 +780,7 @@ final class Config {
                 json == null ? Collections.emptyList() : raceCalendar(json), cinematic, ambientGlow, appGlow, fadeRows,
                 Math.max(0, idleClockMinutes), keyFilter, dockGlass, glowStyle, wallpaperCaptions, handleViewInputs, tileMenu, dockEvenPadding,
                 dockBand, cinematicDots, cinematicWhiteFocus, wifiStatusColor, cinematicScrim, cinematicArt, wallpaperMoods, gamepadPassthrough,
-                consumeVolumeKeys, volumePausesFilter, homeIgnoreChannelKeys, powerOnHome, homeLongPressHome, wifiStatusWarnings, topBarApps, showGreeting, headerWhite, clockFont, clockWallpaper,
+                consumeVolumeKeys, volumePausesFilter, homeIgnoreChannelKeys, powerOnHome, homeLongPressHome, wifiStatusWarnings, topBarApps, showGreeting, headerWhite, clockFont, dateAboveClock, clockBottom, clockSize, headerDark, headerBold, clockWallpaper,
                 Math.max(0, Math.min(90, clockWallpaperDim)), clockGlow, glassStyle, singleRow && dockRow, dockBandAll, lunar, lunarOffset,
                 dateBelowClock, vpnPill, locale, powerOnHomeAlways, inputsConnectedOnly, inputsCecStateOnly,
                 Math.max(0, Math.min(600, openOnStartNetworkWait)), openOnStartOnWake, iconOnlyVpn, clockFormat, backOpensClock, glowSnap,
@@ -781,14 +826,10 @@ final class Config {
             // Existing preferences survive an app upgrade, unless the first launch follows an
             // explicit theme push or reset by the updated tools.
             SharedPreferences.Editor editor = choices.edit();
-            if (!"absent".equals(token)) editor.remove("columns").remove("animations")
-                    .remove("advanced_effects").remove(ROWS_BELOW_DOCK_KEY).remove(WALLPAPER_CHOICE_KEY)
-                    .remove(DOCK_OPACITY_KEY).remove(CLOCK_FORMAT_KEY).remove(CLOCK_FONT_KEY);
+            if (!"absent".equals(token)) clearThemeOverrides(editor);
             editor.putString(THEME_SIGNATURE_KEY, signature).commit();
         } else if (!seen.equals(signature)) {
-            choices.edit().remove("columns").remove("animations").remove("advanced_effects")
-                    .remove(ROWS_BELOW_DOCK_KEY).remove(WALLPAPER_CHOICE_KEY).remove(DOCK_OPACITY_KEY)
-                    .remove(CLOCK_FORMAT_KEY).remove(CLOCK_FONT_KEY).putString(THEME_SIGNATURE_KEY, signature).commit();
+            clearThemeOverrides(choices.edit()).putString(THEME_SIGNATURE_KEY, signature).commit();
         }
     }
 
