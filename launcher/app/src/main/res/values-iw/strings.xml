@@ -152,4 +152,17 @@
     <string name="clock_format_system">מערכת</string>
     <string name="clock_format_12">12 שעות</string>
     <string name="clock_format_24">24 שעות</string>
+    <string name="clock_font_label">גופן שעון</string>
+    <string name="clock_font_default">ברירת מחדל</string>
+    <string name="clock_position_label">מיקום שעון</string>
+    <string name="clock_pos_top">למעלה</string>
+    <string name="clock_pos_lower">נמוך</string>
+    <string name="clock_size_label">גודל שעון</string>
+    <string name="header_dark_label">צבע שעון וכותרת</string>
+    <string name="header_color_light">בהיר</string>
+    <string name="header_color_dark">כהה</string>
+    <string name="header_bold_label">משקל תאריך</string>
+    <string name="header_bold_normal">רגיל</string>
+    <string name="header_bold_bold">מודגש</string>
+    <string name="greeting_label">ברכה</string>
 </resources>

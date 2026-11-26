@@ -158,4 +158,18 @@
     <string name="clock_format_system">System</string>
     <string name="clock_format_12">12-hour</string>
     <string name="clock_format_24">24-hour</string>
+    <string name="clock_font_label">Clock font</string>
+    <string name="clock_font_default">Default</string>
+    <string name="clock_font_nothing" translatable="false">Nothing</string>
+    <string name="clock_position_label">Clock position</string>
+    <string name="clock_pos_top">Top</string>
+    <string name="clock_pos_lower">Lower</string>
+    <string name="clock_size_label">Clock size</string>
+    <string name="header_dark_label">Header color</string>
+    <string name="header_color_light">Light</string>
+    <string name="header_color_dark">Dark</string>
+    <string name="header_bold_label">Date weight</string>
+    <string name="header_bold_normal">Normal</string>
+    <string name="header_bold_bold">Bold</string>
+    <string name="greeting_label">Greeting</string>
 </resources>

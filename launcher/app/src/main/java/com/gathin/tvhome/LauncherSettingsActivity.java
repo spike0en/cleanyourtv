@@ -34,6 +34,18 @@ public final class LauncherSettingsActivity extends Activity {
     private final TextView[] dockChoices = new TextView[DOCK_OPACITIES.length];
     private static final String[] CLOCK_FORMATS = {"system", "12", "24"};
     private final TextView[] clockChoices = new TextView[CLOCK_FORMATS.length];
+    private final TextView[] clockFontChoices = new TextView[2];
+    private static final int[] CLOCK_SIZES = {78, 96, 114};
+    private final TextView[] clockSizeChoices = new TextView[CLOCK_SIZES.length];
+    private static final String[] HEADER_TOGGLE_KEYS = {
+            Config.CLOCK_BOTTOM_KEY, Config.HEADER_DARK_KEY, Config.HEADER_BOLD_KEY, Config.SHOW_GREETING_KEY
+    };
+    private static final int[] HEADER_TOGGLE_IDS = {
+            R.id.clockPosTop, R.id.clockPosLower, R.id.headerColorLight, R.id.headerColorDark,
+            R.id.headerBoldNormal, R.id.headerBoldBold, R.id.greetingOff, R.id.greetingOn
+    };
+    private final TextView[][] headerToggleViews = new TextView[HEADER_TOGGLE_KEYS.length][2];
+    private final boolean[] headerToggles = new boolean[HEADER_TOGGLE_KEYS.length];
     private TextView wallpaperChoice;
     private TextView animationsChoice;
     private TextView advancedChoice;
@@ -43,8 +55,10 @@ public final class LauncherSettingsActivity extends Activity {
     private int rowsBelowDock;
     private int dockOpacity;
     private String clockFormat;
+    private String clockFont;
     private boolean animations;
     private boolean advancedEffects;
+    private int clockSize;
 
     @Override
     protected void onCreate(Bundle state) {
@@ -62,8 +76,11 @@ public final class LauncherSettingsActivity extends Activity {
         rowsBelowDock = config.rowsBelowDock;
         dockOpacity = config.dockOpacity;
         clockFormat = config.clockFormat;
+        clockFont = config.clockFont;
         animations = config.animations;
         advancedEffects = config.animations && config.advancedEffects;
+        clockSize = config.clockSize;
+        loadHeaderToggles(config);
 
         int[] ids = {R.id.columns4, R.id.columns5, R.id.columns6, R.id.columns7};
         for (int i = 0; i < ids.length; i++) {
@@ -113,6 +130,22 @@ public final class LauncherSettingsActivity extends Activity {
                 refresh();
             });
         }
+        View.OnClickListener clockOptClick = v -> onClockOptionClick(v.getId());
+        for (int i = 0; i < 2; i++) {
+            clockFontChoices[i] = findViewById(i == 0 ? R.id.clockFontDefault : R.id.clockFontNothing);
+            clockFontChoices[i].setOnClickListener(clockOptClick);
+        }
+        for (int i = 0; i < headerToggleViews.length; i++) {
+            for (int j = 0; j < 2; j++) {
+                headerToggleViews[i][j] = findViewById(HEADER_TOGGLE_IDS[i * 2 + j]);
+                headerToggleViews[i][j].setOnClickListener(clockOptClick);
+            }
+        }
+        int[] sizeIds = {R.id.clockSize78, R.id.clockSize96, R.id.clockSize114};
+        for (int i = 0; i < sizeIds.length; i++) {
+            clockSizeChoices[i] = findViewById(sizeIds[i]);
+            clockSizeChoices[i].setOnClickListener(clockOptClick);
+        }
         // Mirror text alignment without globally opting the launcher into RTL. Numeric rows
         // still need explicit ordering in Android's no-supportsRtl compatibility mode.
         if (getResources().getBoolean(R.bool.rtl_menu_bar))
@@ -122,6 +155,9 @@ public final class LauncherSettingsActivity extends Activity {
             reverseRow(rowChoices);
             reverseRow(dockChoices);
             reverseRow(clockChoices);
+            reverseRow(clockFontChoices);
+            reverseRow(clockSizeChoices);
+            for (TextView[] pair : headerToggleViews) reverseRow(pair);
         }
         wallpaperChoice = findViewById(R.id.wallpaperChoice);
         wallpaperChoice.setOnClickListener(v -> showWallpaperPicker());
@@ -155,16 +191,17 @@ public final class LauncherSettingsActivity extends Activity {
         followThemeChoice = findViewById(R.id.followThemeChoice);
         followThemeChoice.setOnClickListener(v -> {
             if (!hasOnTvChoices()) return;
-            choices.edit().remove("columns").remove(Config.ROWS_BELOW_DOCK_KEY).remove("animations")
-                    .remove("advanced_effects").remove(Config.WALLPAPER_CHOICE_KEY)
-                    .remove(Config.DOCK_OPACITY_KEY).remove(Config.CLOCK_FORMAT_KEY).remove(OpenOnStart.KEY).commit();
+            Config.clearThemeOverrides(choices.edit()).remove(OpenOnStart.KEY).commit();
             Config current = Config.load(this);
             columns = current.columns;
             rowsBelowDock = current.rowsBelowDock;
             dockOpacity = current.dockOpacity;
             clockFormat = current.clockFormat;
+            clockFont = current.clockFont;
             animations = current.animations;
             advancedEffects = current.animations && current.advancedEffects;
+            clockSize = current.clockSize;
+            loadHeaderToggles(current);
             changed();
             refresh();
         });
@@ -175,6 +212,46 @@ public final class LauncherSettingsActivity extends Activity {
         refresh();
         if (config.launcherSettingsButton) reorderChoice.requestFocus();
         else columnChoices[Math.max(0, Math.min(columns - 4, 3))].requestFocus();
+    }
+
+    private void loadHeaderToggles(Config config) {
+        headerToggles[0] = config.clockBottom;
+        headerToggles[1] = config.headerDark;
+        headerToggles[2] = config.headerBold;
+        headerToggles[3] = config.showGreeting;
+    }
+
+    private void onClockOptionClick(int id) {
+        if (id == R.id.clockFontDefault || id == R.id.clockFontNothing) {
+            String font = id == R.id.clockFontNothing ? "nothing" : "";
+            if (font.equalsIgnoreCase(clockFont)) return;
+            clockFont = font;
+            choices.edit().putString(Config.CLOCK_FONT_KEY, font).apply();
+        } else {
+            boolean handled = false;
+            for (int i = 0; i < HEADER_TOGGLE_IDS.length; i++) {
+                if (HEADER_TOGGLE_IDS[i] != id) continue;
+                int row = i / 2;
+                boolean val = (i & 1) == 1;
+                if (headerToggles[row] == val) return;
+                headerToggles[row] = val;
+                choices.edit().putBoolean(HEADER_TOGGLE_KEYS[row], val).apply();
+                handled = true;
+                break;
+            }
+            if (!handled) {
+                for (int i = 0; i < clockSizeChoices.length; i++) {
+                    if (clockSizeChoices[i].getId() != id) continue;
+                    int size = CLOCK_SIZES[i];
+                    if (clockSize == size) return;
+                    clockSize = size;
+                    choices.edit().putInt(Config.CLOCK_SIZE_KEY, size).apply();
+                    break;
+                }
+            }
+        }
+        changed();
+        refresh();
     }
 
     private void reverseRow(TextView[] views) {
@@ -305,6 +382,16 @@ public final class LauncherSettingsActivity extends Activity {
         for (int i = 0; i < clockChoices.length; i++) {
             clockChoices[i].setSelected(CLOCK_FORMATS[i].equals(clockFormat));
         }
+        boolean nothingFont = "nothing".equalsIgnoreCase(clockFont);
+        clockFontChoices[0].setSelected(!nothingFont);
+        clockFontChoices[1].setSelected(nothingFont);
+        for (int i = 0; i < clockSizeChoices.length; i++) {
+            clockSizeChoices[i].setSelected((clockSize == 0 && i == 0) || clockSize == CLOCK_SIZES[i]);
+        }
+        for (int i = 0; i < headerToggleViews.length; i++) {
+            headerToggleViews[i][0].setSelected(!headerToggles[i]);
+            headerToggleViews[i][1].setSelected(headerToggles[i]);
+        }
         animationsChoice.setText(getString(R.string.animations_state,
                 getString(animations ? R.string.on : R.string.off)));
         advancedChoice.setText(getString(R.string.advanced_effects_state,
@@ -321,10 +408,10 @@ public final class LauncherSettingsActivity extends Activity {
     }
 
     private boolean hasOnTvChoices() {
-        return choices.contains("columns") || choices.contains(Config.ROWS_BELOW_DOCK_KEY)
-                || choices.contains("animations") || choices.contains("advanced_effects")
-                || choices.contains(Config.WALLPAPER_CHOICE_KEY) || choices.contains(Config.DOCK_OPACITY_KEY)
-                || choices.contains(Config.CLOCK_FORMAT_KEY) || choices.contains(OpenOnStart.KEY);
+        for (String key : Config.THEME_OVERRIDE_KEYS) {
+            if (choices.contains(key)) return true;
+        }
+        return choices.contains(OpenOnStart.KEY);
     }
 
     private void open(Intent intent) {

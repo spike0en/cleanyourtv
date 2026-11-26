@@ -108,6 +108,115 @@
         </LinearLayout>
 
         <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="18dp"
+            android:text="@string/clock_font_label"
+            android:textColor="#FFFFFFFF"
+            android:textSize="20sp" />
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="10dp"
+            android:orientation="horizontal">
+
+            <TextView android:id="@+id/clockFontDefault" style="@style/SettingsColumnChoice" android:text="@string/clock_font_default" />
+            <TextView android:id="@+id/clockFontNothing" style="@style/SettingsColumnChoice" android:text="@string/clock_font_nothing" />
+        </LinearLayout>
+
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="18dp"
+            android:text="@string/clock_position_label"
+            android:textColor="#FFFFFFFF"
+            android:textSize="20sp" />
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="10dp"
+            android:orientation="horizontal">
+
+            <TextView android:id="@+id/clockPosTop" style="@style/SettingsColumnChoice" android:text="@string/clock_pos_top" />
+            <TextView android:id="@+id/clockPosLower" style="@style/SettingsColumnChoice" android:text="@string/clock_pos_lower" />
+        </LinearLayout>
+
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="18dp"
+            android:text="@string/clock_size_label"
+            android:textColor="#FFFFFFFF"
+            android:textSize="20sp" />
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="10dp"
+            android:orientation="horizontal">
+
+            <TextView android:id="@+id/clockSize78" style="@style/SettingsColumnChoice" android:text="78" />
+            <TextView android:id="@+id/clockSize96" style="@style/SettingsColumnChoice" android:text="96" />
+            <TextView android:id="@+id/clockSize114" style="@style/SettingsColumnChoice" android:text="114" />
+        </LinearLayout>
+
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="18dp"
+            android:text="@string/header_dark_label"
+            android:textColor="#FFFFFFFF"
+            android:textSize="20sp" />
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="10dp"
+            android:orientation="horizontal">
+
+            <TextView android:id="@+id/headerColorLight" style="@style/SettingsColumnChoice" android:text="@string/header_color_light" />
+            <TextView android:id="@+id/headerColorDark" style="@style/SettingsColumnChoice" android:text="@string/header_color_dark" />
+        </LinearLayout>
+
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="18dp"
+            android:text="@string/header_bold_label"
+            android:textColor="#FFFFFFFF"
+            android:textSize="20sp" />
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="10dp"
+            android:orientation="horizontal">
+
+            <TextView android:id="@+id/headerBoldNormal" style="@style/SettingsColumnChoice" android:text="@string/header_bold_normal" />
+            <TextView android:id="@+id/headerBoldBold" style="@style/SettingsColumnChoice" android:text="@string/header_bold_bold" />
+        </LinearLayout>
+
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="18dp"
+            android:text="@string/greeting_label"
+            android:textColor="#FFFFFFFF"
+            android:textSize="20sp" />
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="10dp"
+            android:orientation="horizontal">
+
+            <TextView android:id="@+id/greetingOff" style="@style/SettingsColumnChoice" android:text="@string/off" />
+            <TextView android:id="@+id/greetingOn" style="@style/SettingsColumnChoice" android:text="@string/on" />
+        </LinearLayout>
+
+        <TextView
             android:id="@+id/wallpaperChoice"
             style="@style/SettingsRow"
             android:layout_marginTop="28dp" />
