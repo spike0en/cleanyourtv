@@ -118,6 +118,10 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
     private static final int CLOCK_BOTTOM_DP = 140;
     /** Scroll distance (dp) over which the lowered clock fades out so scrolling tiles never overlap it. */
     private static final int CLOCK_FADE_SCROLL_DP = 80;
+    /** Square resting width/height (dp) matching top-bar circular icon buttons. */
+    private static final int TOP_ICON_SIZE_DP = 42;
+    private static final long RAM_TRIMMED_MS = 900L;
+    private static final long RAM_REFRESH_MS = 200L;
     /**
      * 2025-01-01. TVs without a clock battery boot at the epoch (08:00 in China) and keep it until network
      * time arrives; the clock, date and greeting stay hidden before then.
@@ -214,6 +218,9 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
     private final Runnable turnTick = this::updatePanel;
     /** config.xml show_stats, overridable by a theme. Off: the line is gone and nothing is read. */
     private boolean showStats;
+    private TextView btnRam;
+    private boolean showRamPill;
+    private String ramLabel = "RAM";
     /** config.xml inputs_connected_only: the Inputs menu lists only connected inputs, the rest behind "More inputs". */
     private boolean inputsConnectedOnly;
     /** config.xml inputs_cec_state_only: only CEC device rows show a connection state, bare HDMI ports none. */
@@ -619,6 +626,25 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         // The rotation runs on the clock that never jumps: setting the TV's time must not stall or stretch a turn.
         rotationStart = SystemClock.elapsedRealtime();
         showStats = cfg.showStats;
+        // Skip topMenu because expandable icon toggles only render in the standard top button bar.
+        showRamPill = cfg.showRamPill && !cfg.topMenu;
+        if (showRamPill) {
+            ViewGroup bar = findViewById(R.id.topButtons);
+            btnRam = (TextView) getLayoutInflater().inflate(R.layout.top_app_button, bar, false);
+            btnRam.setId(View.generateViewId());
+            btnRam.setCompoundDrawablesRelativeWithIntrinsicBounds(R.drawable.ic_ram, 0, 0, 0);
+            btnRam.setSingleLine(true);
+            btnRam.setOnClickListener(v -> {
+                trimHomeCache(false);
+                open(SystemSettings.intent(this, Settings.ACTION_MANAGE_APPLICATIONS_SETTINGS));
+            });
+            btnRam.setOnLongClickListener(v -> {
+                trimHomeCache(true);
+                return true;
+            });
+            bar.addView(btnRam, bar.indexOfChild(findViewById(
+                    getResources().getBoolean(R.bool.rtl_menu_bar) ? R.id.btnInputs : R.id.btnWifi)));
+        }
         inputsConnectedOnly = cfg.inputsConnectedOnly;
         inputsCecStateOnly = cfg.inputsCecStateOnly;
         shamsi = cfg.shamsiDate;
@@ -988,6 +1014,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
             return keyCode == KeyEvent.KEYCODE_DPAD_RIGHT && v.getId() == rightButton;
         };
         btnInputs.setOnKeyListener(pillKeys);
+        if (btnRam != null) btnRam.setOnKeyListener(pillKeys);
         btnWifi.setOnKeyListener(pillKeys);
         btnVpn.setOnKeyListener(pillKeys);
         btnSettings.setOnKeyListener(pillKeys);
@@ -996,10 +1023,12 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         for (View button : topAppButtons) button.setOnKeyListener(pillKeys);
         if (animations) {
             List<View> pills = new ArrayList<>(Arrays.asList(btnInputs, btnWifi, btnVpn, btnReorder, btnLibraryTop, btnSettings));
+            if (btnRam != null) pills.add(btnRam);
             pills.addAll(topAppButtons);
             float lift = 4f * density;
             for (View button : pills) {
                 button.setOnFocusChangeListener((view, focused) -> {
+                    if (view == btnRam) applyRamFocus(focused);
                     view.animate().scaleX(focused ? 1.12f : 1f).scaleY(focused ? 1.12f : 1f)
                             .translationZ(focused ? lift : 0f)
                             .setDuration(reducedMotion ? Motion.REDUCED_MS : 150).start();
@@ -1212,7 +1241,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
             updateInputsButton();
             pillsShown = true;
         }
-        if (showStats) startStats();
+        if (showStats || showRamPill) startStats();
         if (gameDay != null) gameDay.start();
         sky.update();
         wallpaperPlayer.start();
@@ -2344,29 +2373,59 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
     /** The current run's handler; a run whose handler is no longer this one stops (volatile: read off-thread). */
     private volatile Handler statsBg;
 
+    private Runnable statsTick;
+
     private void startStats() {
         if (statsThread != null) return;
-        stats.setVisibility(View.VISIBLE);
+        if (showStats) stats.setVisibility(View.VISIBLE);
         cpuTotalPrev = -1;
         idlePrev = -1;
         procStatDead = false;
         statsThread = new HandlerThread("stats");
         statsThread.start();
-        // Each start gets its own handler, held by its task: stopStats on the main thread can clear the field
-        // at any moment without the reader tripping over it.
         Handler bg = new Handler(statsThread.getLooper());
         statsBg = bg;
-        bg.post(new Runnable() {
-            @Override
-            public void run() {
+        statsTick = () -> {
+            if (statsBg != bg) return;
+            String line = showStats ? readStatsLine() : "";
+            long[] mem = showRamPill ? memUsedOfTotalMb() : null;
+            handler.post(() -> {
                 if (statsBg != bg) return;
-                String line = readStatsLine();
-                handler.post(() -> {
-                    if (showStats && stats != null && statsBg == bg) stats.setText(line);
-                });
-                if (statsBg == bg) bg.postDelayed(this, STATS_MS);
-            }
-        });
+                if (showStats && stats != null) stats.setText(line);
+                if (showRamPill && mem != null && mem[1] > 0) {
+                    ramLabel = tenthedGb(Math.max(0, mem[1] - mem[0])) + " / " + tenthedGb(mem[1]) + " GB";
+                    if (btnRam.isFocused()) btnRam.setText(ramLabel);
+                }
+            });
+            if (statsBg == bg) bg.postDelayed(statsTick, STATS_MS);
+        };
+        bg.post(statsTick);
+    }
+
+    private void applyRamFocus(boolean focused) {
+        btnRam.getLayoutParams().width = focused
+                ? ViewGroup.LayoutParams.WRAP_CONTENT : Math.round(TOP_ICON_SIZE_DP * density);
+        int pad = Math.round((focused ? 14 : 10) * density);
+        btnRam.setPaddingRelative(pad, 0, pad, 0);
+        btnRam.setCompoundDrawablePadding(focused ? Math.round(7 * density) : 0);
+        btnRam.setText(focused ? ramLabel : "");
+    }
+
+    private void trimHomeCache(boolean feedback) {
+        heroArtCache.clear();
+        heroArtKey = null;
+        System.gc();
+        if (feedback) btnRam.setText("Trimmed");
+        Handler bg = statsBg;
+        if (bg == null) return;
+        bg.removeCallbacks(statsTick);
+        // Pause longer after long-press so "Trimmed" remains legible before the /proc/meminfo tick resumes.
+        bg.postDelayed(statsTick, feedback ? RAM_TRIMMED_MS : RAM_REFRESH_MS);
+    }
+
+    private static String tenthedGb(long mb) {
+        long t = (mb * 10 + 512) / 1024;
+        return (t / 10) + "." + (t % 10);
     }
 
     private void stopStats() {

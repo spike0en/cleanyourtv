@@ -77,6 +77,7 @@ rule sit on its wanted list until a screenshot arrives.
 | `clock_size` | <img src="switches/header_dark.jpg" width="320" alt="clock_size enlarged clock text on a TV"> |
 | `header_dark` | <img src="switches/header_dark.jpg" width="320" alt="header_dark dark header text and white top circular buttons on a TV"> |
 | `header_bold` | <img src="switches/header_dark.jpg" width="320" alt="header_bold bold greeting and date text on a TV"> |
+| `show_ram_pill` | <img src="switches/header_dark.jpg" width="320" alt="show_ram_pill circular RAM chip icon in the top-right bar on a TV"> |
 
 `icon_tiles` is a `config.xml` key rather than a theme key, as its type cell in the Keys table says: the
 launcher reads its package list from the built-in array (`AppAdapter.java` reads
