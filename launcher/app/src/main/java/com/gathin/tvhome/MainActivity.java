@@ -120,8 +120,6 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
     private static final int CLOCK_FADE_SCROLL_DP = 80;
     /** Square resting width/height (dp) matching top-bar circular icon buttons. */
     private static final int TOP_ICON_SIZE_DP = 42;
-    private static final long RAM_TRIMMED_MS = 900L;
-    private static final long RAM_REFRESH_MS = 200L;
     /**
      * 2025-01-01. TVs without a clock battery boot at the epoch (08:00 in China) and keep it until network
      * time arrives; the clock, date and greeting stay hidden before then.
@@ -562,6 +560,10 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         if ("nothing".equalsIgnoreCase(cfg.clockFont)) {
             clockView.setTypeface(getResources().getFont(R.font.csaurav));
             clockView.setLetterSpacing(0.04f);
+            clockView.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) -> {
+                CharSequence s = clockView.getText();
+                v.setTranslationX((s != null && s.length() > 0 && s.charAt(0) == '3' ? -19 : -1) * density);
+            });
         }
         if (cfg.clockBottom && cfg.rowsBelowDock == 0) {
             clockBlock.setTranslationY(Math.round(CLOCK_BOTTOM_DP * density));
@@ -631,13 +633,9 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         if (showRamPill) {
             ViewGroup bar = findViewById(R.id.topButtons);
             btnRam = (TextView) getLayoutInflater().inflate(R.layout.top_app_button, bar, false);
-            btnRam.setId(View.generateViewId());
             btnRam.setCompoundDrawablesRelativeWithIntrinsicBounds(R.drawable.ic_ram, 0, 0, 0);
             btnRam.setSingleLine(true);
-            btnRam.setOnClickListener(v -> {
-                trimHomeCache(false);
-                open(SystemSettings.intent(this, Settings.ACTION_MANAGE_APPLICATIONS_SETTINGS));
-            });
+            btnRam.setOnClickListener(v -> open(SystemSettings.intent(this, Settings.ACTION_MANAGE_APPLICATIONS_SETTINGS)));
             btnRam.setOnLongClickListener(v -> {
                 trimHomeCache(true);
                 return true;
@@ -2393,7 +2391,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
                 if (statsBg != bg) return;
                 if (showStats && stats != null) stats.setText(line);
                 if (showRamPill && mem != null && mem[1] > 0) {
-                    ramLabel = tenthedGb(Math.max(0, mem[1] - mem[0])) + " / " + tenthedGb(mem[1]) + " GB";
+                    ramLabel = ((mem[0] * 10 + 512) / 1024 / 10f) + " / " + ((mem[1] * 10 + 512) / 1024 / 10f) + " GB";
                     if (btnRam.isFocused()) btnRam.setText(ramLabel);
                 }
             });
@@ -2404,10 +2402,10 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
 
     private void applyRamFocus(boolean focused) {
         btnRam.getLayoutParams().width = focused
-                ? ViewGroup.LayoutParams.WRAP_CONTENT : Math.round(TOP_ICON_SIZE_DP * density);
-        int pad = Math.round((focused ? 14 : 10) * density);
+                ? ViewGroup.LayoutParams.WRAP_CONTENT : (int) (TOP_ICON_SIZE_DP * density);
+        int pad = (int) ((focused ? 14 : 10) * density);
         btnRam.setPaddingRelative(pad, 0, pad, 0);
-        btnRam.setCompoundDrawablePadding(focused ? Math.round(7 * density) : 0);
+        btnRam.setCompoundDrawablePadding(focused ? (int) (7 * density) : 0);
         btnRam.setText(focused ? ramLabel : "");
     }
 
@@ -2416,17 +2414,12 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         heroArtKey = null;
         System.gc();
         if (feedback) btnRam.setText("Trimmed");
-        Handler bg = statsBg;
-        if (bg == null) return;
-        bg.removeCallbacks(statsTick);
-        // Pause longer after long-press so "Trimmed" remains legible before the /proc/meminfo tick resumes.
-        bg.postDelayed(statsTick, feedback ? RAM_TRIMMED_MS : RAM_REFRESH_MS);
+        if (statsBg != null) {
+            statsBg.removeCallbacks(statsTick);
+            statsBg.postDelayed(statsTick, feedback ? 900L : 3000L);
+        }
     }
 
-    private static String tenthedGb(long mb) {
-        long t = (mb * 10 + 512) / 1024;
-        return (t / 10) + "." + (t % 10);
-    }
 
     private void stopStats() {
         if (statsThread == null) return;
